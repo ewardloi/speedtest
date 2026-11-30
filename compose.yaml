@@ -1,0 +1,20 @@
+services:
+  speedtest:
+    build: .
+    image: speedtest:latest
+    container_name: speedtest
+    restart: unless-stopped
+    ports:
+      - "10009:8080"
+    environment:
+      PORT: "8080"
+      # MAX_DOWNLOAD_MB: "2048"   # cap for a single download request
+      # MAX_UPLOAD_MB: "512"      # cap for a single upload request
+      # SERVER_NAME: "speed.home" # label shown in the UI (defaults to the Host header)
+      # TRUST_PROXY: "true"       # read the client IP from X-Forwarded-For / X-Real-IP
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # For 10 Gbps+ links, skip Docker's NAT layer: remove `ports:` and uncomment
+    # network_mode: host
