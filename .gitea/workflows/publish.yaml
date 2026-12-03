@@ -1,0 +1,54 @@
+name: publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  REGISTRY: git.alexloi.com
+  NAME: speedtest
+
+jobs:
+  publish:
+    if: gitea.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        run: echo "version=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Fail if this version already exists
+        env:
+          TOKEN: ${{ secrets.DOCKER_REGISTRY_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          url="https://$REGISTRY/api/v1/packages/docker/container/$NAME/$VERSION"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: token $TOKEN" "$url") || code=000
+          case "$code" in
+            404) echo "$VERSION: not found, building" ;;
+            200) echo "::error::$NAME:$VERSION already exists"; exit 1 ;;
+            *)   echo "::error::cannot check registry, HTTP $code"; exit 1 ;;
+          esac
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: docker
+          password: ${{ secrets.DOCKER_REGISTRY_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          pull: true
+          no-cache: true
+          provenance: false
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/docker/${{ env.NAME }}:${{ steps.version.outputs.version }}
+            ${{ env.REGISTRY }}/docker/${{ env.NAME }}:latest
